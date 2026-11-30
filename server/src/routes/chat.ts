@@ -4,6 +4,11 @@ import { chatCompletion, type ChatMessage } from '../services/deepseek'
 const chatRoute = new Hono()
 
 chatRoute.post('/chat', async (c) => {
+
+    c.req.raw.signal.addEventListener('abort', () => {
+        console.log('[chat] 客户端断开连接')
+    })
+
     let body: {messages?: unknown}
     try {
         body = await c.req.json()
@@ -27,6 +32,7 @@ chatRoute.post('/chat', async (c) => {
     } catch (err) {
         const e = err as Error
         if (e.name === 'AbortError' || c.req.raw.signal.aborted) {
+            console.log('[chat] 客户端中止了请求')
             return c.body(null, 204)
         }
 
