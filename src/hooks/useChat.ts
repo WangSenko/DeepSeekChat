@@ -68,7 +68,15 @@ export function useChat(
             persist({ title })
         }
 
-        const history = [...messages, userMsg].map(({ role, content }) => ({ role, content }))
+        // 组装发送给 API 的 history：system prompt 在最前面
+        const systemMsg = conversation.systemPrompt
+            ? [{ role: 'system' as const, content: conversation.systemPrompt }]
+            : []
+        const history = [
+            ...systemMsg,
+            ...messages.map(({ role, content }) => ({ role, content })),
+            { role: 'user' as const, content: trimmed },
+        ]
 
         const controller = new AbortController()
         abortRef.current = controller

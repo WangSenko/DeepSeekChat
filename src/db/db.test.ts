@@ -42,6 +42,9 @@ describe('db / IndexedDB CRUD', () => {
     const a = await createConversation('A')
     const b = await createConversation('B')
 
+    // 等待 2ms 确保时间戳不同（Date.now() 精度为 1ms）
+    await new Promise(r => setTimeout(r, 2))
+
     // 更新 a，使其 updatedAt 变为最新，应排到最前
     await updateConversation(a.id, { title: 'A2' })
 

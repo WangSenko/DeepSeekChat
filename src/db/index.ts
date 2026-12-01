@@ -35,13 +35,15 @@ const getConversation = async (id: string): Promise<Conversation | undefined> =>
     return db.get(STORE_NAME, id)
 }
 
-const createConversation = async (title = '新会话'): Promise<Conversation> => {
+const createConversation = async (title = '新会话', systemPrompt?: string): Promise<Conversation> => {
     const db = await getDB()
     const now = Date.now()
     const conversation: Conversation = {
         id: genId(),
         title,
         messages: [],
+        // 角色在创建时选定、终身不变；未选则不写入该字段
+        ...(systemPrompt ? { systemPrompt } : {}),
         createdAt: now,
         updatedAt: now
     }

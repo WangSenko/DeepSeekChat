@@ -14,7 +14,7 @@ export interface UseConversationsReturn {
     currentConversation: Conversation | null
     loading: boolean
     selectConversation: (id: string) => void
-    createNew: () => Promise<void>
+    createNew: (systemPrompt?: string) => Promise<void>
     removeConversation: (id: string) => Promise<void>
     renameConversation: (id: string, title: string) => Promise<void>
     syncConversation: (conv: Conversation) => void
@@ -29,14 +29,9 @@ const useConversations = (): UseConversationsReturn => {
     useEffect(() => {
         (async () => {
             const all = await getAllConversations()
-            if (all.length > 0) {
-                setConversations(all)
-                setCurrentId(all[0].id)
-            } else {
-                const first = await createConversation()
-                setConversations([first])
-                setCurrentId(first.id)
-            }
+            // 库为空时不自动创建：创建统一走「选择角色」流程，UI 展示空状态引导
+            setConversations(all)
+            setCurrentId(all[0]?.id ?? null)
             setLoading(false)
         })()
     }, [])
@@ -47,8 +42,8 @@ const useConversations = (): UseConversationsReturn => {
         setCurrentId(id)
     }, [])
 
-    const createNew = useCallback(async () => {
-        const conv = await createConversation()
+    const createNew = useCallback(async (systemPrompt?: string) => {
+        const conv = await createConversation('新会话', systemPrompt)
         setConversations(prev => [conv, ...prev])
         setCurrentId(conv.id)
     }, [])
@@ -56,19 +51,10 @@ const useConversations = (): UseConversationsReturn => {
     const removeConversation = useCallback(async (id: string) => {
         await dbDelete(id)
         const next = conversations.filter(c => c.id !== id)
-
-        if (next.length === 0) {
-            // 删除的是最后一个会话：自动补一个新会话，避免界面空白
-            const conv = await createConversation()
-            setConversations([conv])
-            setCurrentId(conv.id)
-            return
-        }
-
         setConversations(next)
-        // 删的是当前选中项时，自动切到列表首个
+        // 删的是当前选中项时切到列表首个；列表删空则 currentId 置空，由空状态接管
         if (currentId === id) {
-            setCurrentId(next[0].id)
+            setCurrentId(next[0]?.id ?? null)
         }
     }, [conversations, currentId])
 

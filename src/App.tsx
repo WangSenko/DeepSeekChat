@@ -1,9 +1,12 @@
 
+import { useState } from 'react'
 import { useChat } from './hooks/useChat'
 import useConversations from './hooks/useConversations'
 import ChatWindow from './components/ChatWindow'
 import ChatInput from './components/ChatInput'
 import Sidebar from './components/Sidebar'
+import SystemPromptEditor from './components/SystemPromptEditor'
+import { PRESETS } from './constants/presets'
 import type { Conversation } from './types/conversation'
 import './App.less'
 
@@ -13,17 +16,31 @@ function ChatPanel({
     conversation,
     syncConversation,
 }: {
-    conversation: Conversation | null
+    conversation: Conversation
     syncConversation: (conv: Conversation) => void
 }) {
     const { messages, loading, error, send, stop, reset } = useChat(conversation, syncConversation)
+
+    // 根据当前 systemPrompt 匹配预设名称，用于 chip 显示
+    const activePresetLabel = conversation.systemPrompt
+        ? (PRESETS.find(p => p.prompt === conversation.systemPrompt)?.label ?? '自定义')
+        : null
+
     return (
         <>
             <header className="app-header">
-                <h1>{conversation?.title || 'DeepSeek Chat'}</h1>
-                <button className="app-header-btn" onClick={reset}>
-                    清空当前对话
-                </button>
+                <h1>{conversation.title || 'DeepSeek Chat'}</h1>
+                <span
+                    className="role-chip"
+                    title={conversation.systemPrompt ?? '该会话使用默认助手'}
+                >
+                    {activePresetLabel ?? '默认助手'}
+                </span>
+                <div className="app-header-actions">
+                    <button className="app-header-btn" onClick={reset}>
+                        清空当前对话
+                    </button>
+                </div>
             </header>
 
             <main className="app-main">
@@ -43,6 +60,7 @@ function ChatPanel({
 
 function App() {
     const convHook = useConversations()
+    const [pickOpen, setPickOpen] = useState(false)
 
     if (convHook.loading) {
         return <div className="app-loading">加载中…</div>
@@ -54,17 +72,37 @@ function App() {
                 conversations={convHook.conversations}
                 currentId={convHook.currentId}
                 onSelect={convHook.selectConversation}
-                onCreate={convHook.createNew}
+                onCreate={() => setPickOpen(true)}
                 onDelete={convHook.removeConversation}
                 onRename={convHook.renameConversation}
             />
             <div className="app-content">
-                <ChatPanel
-                    key={convHook.currentId ?? 'empty'}
-                    conversation={convHook.currentConversation}
-                    syncConversation={convHook.syncConversation}
-                />
+                {convHook.currentConversation ? (
+                    <ChatPanel
+                        key={convHook.currentConversation.id}
+                        conversation={convHook.currentConversation}
+                        syncConversation={convHook.syncConversation}
+                    />
+                ) : (
+                    <div className="app-empty-state">
+                        <p>暂无会话</p>
+                        <button className="app-header-btn" onClick={() => setPickOpen(true)}>
+                            + 新建会话
+                        </button>
+                    </div>
+                )}
             </div>
+
+            {pickOpen && (
+                <SystemPromptEditor
+                    initialPrompt=""
+                    onSave={(prompt) => {
+                        setPickOpen(false)
+                        void convHook.createNew(prompt)
+                    }}
+                    onClose={() => setPickOpen(false)}
+                />
+            )}
         </div>
     )
 }

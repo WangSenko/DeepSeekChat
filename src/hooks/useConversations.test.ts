@@ -17,16 +17,20 @@ const renderLoaded = async () => {
 }
 
 describe('useConversations', () => {
-  it('首次加载（库为空）时自动创建一个默认会话', async () => {
+  it('首次加载（库为空）时保持空列表，不自动创建', async () => {
     const result = await renderLoaded()
-    expect(result.current.conversations).toHaveLength(1)
-    expect(result.current.currentId).toBe(result.current.conversations[0].id)
-    expect(result.current.currentConversation?.id).toBe(result.current.currentId)
+    expect(result.current.conversations).toHaveLength(0)
+    expect(result.current.currentId).toBeNull()
+    expect(result.current.currentConversation).toBeNull()
   })
 
   it('createNew 在列表头部插入新会话并选中它', async () => {
     const result = await renderLoaded()
+    await act(async () => {
+      await result.current.createNew()
+    })
     const firstId = result.current.conversations[0].id
+    expect(result.current.currentId).toBe(firstId)
 
     await act(async () => {
       await result.current.createNew()
@@ -39,6 +43,9 @@ describe('useConversations', () => {
 
   it('selectConversation 切换当前会话', async () => {
     const result = await renderLoaded()
+    await act(async () => {
+      await result.current.createNew()
+    })
     await act(async () => {
       await result.current.createNew()
     })
@@ -57,6 +64,9 @@ describe('useConversations', () => {
     await act(async () => {
       await result.current.createNew()
     })
+    await act(async () => {
+      await result.current.createNew()
+    })
     const currentId = result.current.currentId!
     const nextId = result.current.conversations.find(c => c.id !== currentId)!.id
 
@@ -68,22 +78,27 @@ describe('useConversations', () => {
     expect(result.current.currentId).toBe(nextId)
   })
 
-  it('removeConversation 删除最后一个会话时自动补一个新会话', async () => {
+  it('removeConversation 删除最后一个会话后列表为空、currentId 置空', async () => {
     const result = await renderLoaded()
-    expect(result.current.conversations).toHaveLength(1)
+    await act(async () => {
+      await result.current.createNew()
+    })
     const onlyId = result.current.conversations[0].id
 
     await act(async () => {
       await result.current.removeConversation(onlyId)
     })
 
-    await waitFor(() => expect(result.current.conversations).toHaveLength(1))
-    expect(result.current.currentId).toBeTruthy()
-    expect(result.current.currentId).not.toBe(onlyId)
+    expect(result.current.conversations).toHaveLength(0)
+    expect(result.current.currentId).toBeNull()
+    expect(result.current.currentConversation).toBeNull()
   })
 
   it('renameConversation 更新会话标题', async () => {
     const result = await renderLoaded()
+    await act(async () => {
+      await result.current.createNew()
+    })
     const id = result.current.conversations[0].id
 
     await act(async () => {
@@ -98,6 +113,9 @@ describe('useConversations', () => {
 
   it('syncConversation 用最新对象整体替换内存中的会话（双写一致）', async () => {
     const result = await renderLoaded()
+    await act(async () => {
+      await result.current.createNew()
+    })
     const target = result.current.conversations[0]
     const updated = {
       ...target,

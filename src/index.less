@@ -1,3 +1,10 @@
+/* 全局盒模型重置：width 包含 padding/border，避免输入框等元素擑破容器 */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 :root {
   --text: #6b6375;
   --text-h: #08060d;
