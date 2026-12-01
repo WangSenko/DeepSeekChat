@@ -54,13 +54,13 @@ src/
 
 ### 任务清单
 
-- [ ] **A1** 安装依赖
+- [x] **A1** 安装依赖
   ```bash
   npm i react-markdown remark-gfm rehype-highlight highlight.js
   ```
   - 验收：`package.json` 中出现上述 4 个依赖
 
-- [ ] **A2** 新建 `src/components/CodeBlock.tsx`
+- [x] **A2** 新建 `src/components/CodeBlock.tsx`
   - 目标：自定义代码块渲染组件，附带"复制"按钮
   - Props：`{ className?: string; children?: React.ReactNode }`
   - 关键要点：
@@ -70,7 +70,7 @@ src/
     - `<pre><code>` 结构保留，让 rehype-highlight 自动着色
   - 验收：typecheck 通过
 
-- [ ] **A3** 改造 `src/components/MessageBubble.tsx`
+- [x] **A3** 改造 `src/components/MessageBubble.tsx`
   - 目标：assistant 消息用 ReactMarkdown 渲染，user 消息保持纯文本
   - 关键要点：
     - 导入 `ReactMarkdown`、`remarkGfm`、`rehypeHighlight`
@@ -89,7 +89,7 @@ src/
     - 流式生成中（content 还在增长时）也用 ReactMarkdown 实时渲染
   - 验收：AI 回复中的 `**粗体**`、代码块、列表等正确渲染
 
-- [ ] **A4** 新建 `src/styles/markdown.less`
+- [x] **A4** 新建 `src/styles/markdown.less`
   - 目标：Markdown 内容的排版样式 + 代码块样式
   - 关键要点：
     - 引入 highlight.js 主题：`@import 'highlight.js/styles/github-dark.css';`（或在 main.tsx 中 import）
@@ -105,11 +105,11 @@ src/
     - 暗色模式适配（`@media (prefers-color-scheme: dark)`）
   - 验收：各种 Markdown 元素视觉美观
 
-- [ ] **A5** 在 `App.less` 或 `main.tsx` 中导入样式
+- [x] **A5** 在 `App.less` 或 `main.tsx` 中导入样式
   - 确保 `markdown.less` 和 highlight.js 主题被加载
   - 验收：浏览器中代码块有颜色
 
-- [ ] **A6** 冒烟测试
+- [x] **A6** 冒烟测试
   - 发送："用 TypeScript 写一个快速排序"
   - 期望：AI 回复中代码块有语法着色 + 右上角显示"typescript" + 复制按钮可用
   - 发送："对比 React 和 Vue 的优缺点，用表格"
@@ -189,17 +189,17 @@ IndexedDB 结构：
 
 ### 任务清单
 
-- [ ] **B1** 安装依赖
+- [x] **B1** 安装依赖
   ```bash
   npm i idb
   ```
 
-- [ ] **B2** 新建 `src/types/conversation.ts`
+- [x] **B2** 新建 `src/types/conversation.ts`
   - 定义 `Conversation` 接口（如上）
   - 导出
   - 验收：typecheck 通过
 
-- [ ] **B3** 新建 `src/db/index.ts`（存储层）
+- [x] **B3** 新建 `src/db/index.ts`（存储层）
   - 目标：封装 IndexedDB 的 CRUD 操作
   - 导出函数：
     - `getAllConversations(): Promise<Conversation[]>` — 按 updatedAt 倒序
@@ -214,7 +214,7 @@ IndexedDB 结构：
     - `updateConversation` 自动更新 `updatedAt` 为 `Date.now()`
   - 验收：在浏览器 console 手动调用能正确读写
 
-- [ ] **B4** 新建 `src/hooks/useConversations.ts`
+- [x] **B4** 新建 `src/hooks/useConversations.ts`
   - 目标：管理会话列表的状态和操作
   - 返回值：
     ```ts
@@ -236,7 +236,7 @@ IndexedDB 结构：
     - 首次使用（列表为空）时自动创建一个默认会话
   - 验收：typecheck 通过
 
-- [ ] **B5** 重构 `src/hooks/useChat.ts`
+- [x] **B5** 重构 `src/hooks/useChat.ts`
   - 目标：从"管理全局消息"变为"管理当前会话的消息 + 自动持久化"
   - 改动要点：
     - 接收参数：`conversationId: string | null`
@@ -248,7 +248,7 @@ IndexedDB 结构：
     - 自动生成标题：第一条 user 消息发送后，取前 20 字作为会话 title 写入 db
   - 验收：发送消息 → 刷新页面 → 消息还在
 
-- [ ] **B6** 新建 `src/components/SidebarItem.tsx`
+- [x] **B6** 新建 `src/components/SidebarItem.tsx`
   - Props：`{ conversation: Conversation; active: boolean; onSelect(); onDelete(); onRename() }`
   - 关键要点：
     - 显示标题（截断到一行）+ 最后更新时间（相对时间，如"3分钟前"）
@@ -296,7 +296,7 @@ IndexedDB 结构：
     - 响应式（可选）：`@media (max-width: 768px)` 时侧边栏变为 overlay
   - 验收：布局正确，侧边栏不挤压聊天区
 
-- [ ] **B10** 冒烟测试
+- [x] **B10** 冒烟测试
   - 新建 3 个会话，分别发送不同内容
   - 切换会话，确认消息互不干扰
   - 刷新页面，确认所有会话和消息都还在
@@ -342,8 +342,8 @@ IndexedDB 结构：
 
 | Phase | 任务数 | 完成状态 |
 | --- | --- | --- |
-| A · Markdown + 代码高亮 | 6 | ⬜ |
-| B · 多会话 + 持久化 | 10 | 🔨 代码完成（B1–B9），lint+build 通过；B10 浏览器冒烟待验证 |
-| **合计** | **16** | |
+| A · Markdown + 代码高亮 | 6 | ✅ 已完成并提交（代码高亮 / 复制 / 表格渲染均已验证） |
+| B · 多会话 + 持久化 | 10 | ✅ 已完成并提交；持久化 bug 已修复，刷新/切换不丢数据经实测通过 |
+| **合计** | **16** | ✅ 全部完成 |
 
 完成一个 Phase 就把上表对应状态改成 ✅。

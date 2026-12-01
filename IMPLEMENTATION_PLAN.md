@@ -450,8 +450,8 @@ DeepSeekChat/
 
 ## 六、下一期扩展方向（不在本期范围）
 
-- [ ] Markdown + 代码高亮渲染（`react-markdown` + `rehype-highlight`）
-- [ ] 多会话管理（左侧边栏 + IndexedDB 持久化）
+- [x] Markdown + 代码高亮渲染（`react-markdown` + `rehype-highlight`）——已完成，见 IMPLEMENTATION_PLAN_V2.md「Feature A」
+- [x] 多会话管理（左侧边栏 + IndexedDB 持久化）——已完成并提交，持久化 bug 已修复，见 IMPLEMENTATION_PLAN_V2.md「Feature B」
 - [ ] System Prompt 配置面板
 - [ ] 模型 / 温度 / max_tokens 参数化
 - [ ] 消息级操作：复制、重新生成、编辑重发
