@@ -23,8 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 
-# AI 协作规范（仅本地保留）
-AGENTS.md
+BUG_NOTES.md
 
 
 # DeepSeek Chat

@@ -79,7 +79,7 @@ export async function sendChat(
     }
 }
 
-const parseFrame = (frame: string): string | 'done' | 'error' | null => {
+export const parseFrame = (frame: string): string | 'done' | 'error' | null => {
     const lines = frame.split('\n')
     let text = ''
     for (const line of lines) {
@@ -98,7 +98,7 @@ const parseFrame = (frame: string): string | 'done' | 'error' | null => {
             const content = json.choices?.[0]?.delta?.content
             if (content) text += content
         } catch {
-
+            // 忽略无法解析的帧（如流式传输中被截断的 JSON），保留已累积的 text
         }
     }
 

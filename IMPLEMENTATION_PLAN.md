@@ -456,7 +456,13 @@ DeepSeekChat/
 - [ ] 模型 / 温度 / max_tokens 参数化
 - [ ] 消息级操作：复制、重新生成、编辑重发
 - [ ] 生产部署方案（Docker / Vercel Serverless / 云服务器）
-- [ ] 单元测试（Vitest）与 E2E（Playwright）
+- [x] 单元测试（Vitest + Testing Library）——已落地，见「八、单元测试」
+- [ ] E2E 测试（Playwright）
+- [ ] **输入草稿保留（可配置项）**：切换会话时保留 `ChatInput` 中未发送的草稿
+  - 背景：第二期修复 `set-state-in-effect` 时，`useChat` 的会话切换重置改为 **key 重挂载** 方案（见 `App.tsx` 的 `ChatPanel`），副作用是切换会话会重置输入框，未发送的草稿丢失
+  - 目标：新增**可配置开关**（默认关闭，保持当前行为）；开启后按会话 `id` 缓存草稿，切回该会话时恢复输入框内容
+  - 涉及：`ChatInput`（草稿受控化，支持外部传入初始值/onChange 上报）、`App.tsx`/`useChat`（会话切换时机）、新增草稿存储（localStorage 或 IndexedDB）与配置项读写
+  - 验收：开关开启时，A 会话输入未发送文字 → 切到 B → 切回 A，草稿仍在；开关关闭时维持现状（切换即清空）
 
 ---
 
@@ -473,3 +479,55 @@ DeepSeekChat/
 | **合计** | **26** | **≈ 2.5 h** | **全部完成** |
 
 完成一个 Phase 就把上表对应状态改成 ✅，便于回溯进度。
+
+---
+
+## 八、单元测试（已落地）
+
+> 2026-12 补充：为前端接入 Vitest 单元测试体系，仅覆盖前端（`src/`）。
+
+### 技术栈
+
+| 库 | 用途 |
+| --- | --- |
+| `vitest` | 测试运行器（复用 Vite 管线） |
+| `jsdom` | 浏览器环境模拟 |
+| `@testing-library/react` | 组件/Hook 渲染与查询（`render`/`renderHook`/`act`/`waitFor`） |
+| `@testing-library/user-event` | 模拟用户交互 |
+| `@testing-library/jest-dom` | DOM 断言扩展（`toBeInTheDocument` 等） |
+| `fake-indexeddb` | 在 Node 中模拟 IndexedDB |
+| `@vitest/coverage-v8` | 覆盖率报告 |
+
+### 配置与约定
+
+- 独立配置文件 `vitest.config.ts`（`environment: jsdom` + `setupFiles`），与生产 `vite.config.ts` 隔离，测试环境不引入 react-compiler。
+- 全局 setup：`src/test/setup.ts`（引入 jest-dom、每例后 `cleanup()`）。
+- 测试文件与源码同目录，命名 `*.test.ts(x)`；已在 `tsconfig.app.json` 的 `exclude` 中排除，`npm run build` 不会编译测试文件。
+- IndexedDB 相关测试用 `import 'fake-indexeddb/auto'`，并在 `beforeEach` 清库保证用例独立。
+
+### npm 脚本
+
+| 命令 | 作用 |
+| --- | --- |
+| `npm run test` | 单次运行全部测试（`vitest run`） |
+| `npm run test:watch` | 监听模式 |
+| `npm run test:coverage` | 生成覆盖率报告 |
+
+### 覆盖范围（6 文件 / 40 用例）
+
+| 测试文件 | 覆盖点 |
+| --- | --- |
+| `src/api/chat.test.ts` | `parseFrame` SSE 帧解析（内容累积、`[DONE]`、error 事件、非法 JSON、空 delta、注释行） |
+| `src/db/db.test.ts` | IndexedDB CRUD、按 `updatedAt` 倒序、缺失 id 处理 |
+| `src/components/SidebarItem.test.tsx` | 渲染、点击选中、删除阻止冒泡、双击重命名、Esc 取消 |
+| `src/components/Sidebar.test.tsx` | 列表渲染、新建按钮、active 高亮、空列表 |
+| `src/hooks/useConversations.test.ts` | 首次自动建会话、增删改查、删除末位自动补位、选中切换 |
+| `src/hooks/useChat.test.ts` | 惰性初始化、send 与 onDelta 累积、历史构造、空/loading 拦截、自动标题、onError、stop 中止、reset |
+
+> **附带修复**：单测发现并修复了 `useConversations.removeConversation` 在 `setConversations` 更新函数内调用 `setCurrentId` 导致的执行顺序 bug（删除最后一个会话后 `currentId` 会变成 `null`，界面失去选中）。
+
+### 后续可扩展
+
+- 服务端（Hono 路由 / deepseek service）单测（需单独配置 + mock fetch）
+- E2E（Playwright）覆盖完整用户流程
+- CI 中接入 `npm run lint && npm run test && npm run build`

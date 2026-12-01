@@ -1,6 +1,8 @@
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 import type { Message } from '../types/chat'
+import type { Conversation } from '../types/conversation'
 import { sendChat } from '../api/chat'
+import { updateConversation } from '../db'
 
 export interface UseChatReturn {
     messages: Message[]
@@ -11,17 +13,40 @@ export interface UseChatReturn {
     reset: () => void
 }
 
-export function useChat(): UseChatReturn {
-    const [messages, setMessages] = useState<Message[]>([])
+export function useChat(
+    conversation: Conversation | null,
+    syncConversation: (conv: Conversation) => void
+): UseChatReturn {
+    const [messages, setMessages] = useState<Message[]>(() => conversation?.messages ?? [])
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const abortRef = useRef<AbortController | null>(null)
 
     const genId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 
+    // 持久化：写库 + 回写内存，保证「单一数据源」双写一致（切换/刷新都不丢）
+    // 只在真正发消息/清空时调用，不在挂载/浏览时调用，避免误刷 updatedAt
+    const persist = useCallback(
+        async (updates: Partial<Omit<Conversation, 'id'>>) => {
+            if (!conversation) return
+            const updated = await updateConversation(conversation.id, updates)
+            if (updated) syncConversation(updated)
+        },
+        [conversation, syncConversation]
+    )
+
+    // ===== 卸载（含切换会话触发 key 重挂载）时中止旧请求 =====
+    // 会话切换时的状态重置由 App 层的 key 重挂载完成，无需在 effect 中同步 setState
+    useEffect(() => {
+        return () => {
+            abortRef.current?.abort()
+            abortRef.current = null
+        }
+    }, [])
+
     const send = useCallback((text: string) => {
         const trimmed = text.trim()
-        if (!trimmed || loading) return
+        if (!trimmed || loading || !conversation) return
         setError(null)
 
         const userMsg: Message = {
@@ -38,6 +63,11 @@ export function useChat(): UseChatReturn {
 
         setMessages(prev => [...prev, userMsg, assistantMsg])
 
+        if (!conversation.title || conversation.title === '新对话') {
+            const title = trimmed.slice(0, 20) + (trimmed.length > 20 ? '...' : '')
+            persist({ title })
+        }
+
         const history = [...messages, userMsg].map(({ role, content }) => ({ role, content }))
 
         const controller = new AbortController()
@@ -45,9 +75,11 @@ export function useChat(): UseChatReturn {
 
         setLoading(true)
 
+        let assistantText = ''
         sendChat(history, {
             signal: controller.signal,
             onDelta(chunk) {
+                assistantText += chunk
                 setMessages(prev =>
                     prev.map(msg => {
                         if (msg.id === assistantMsg.id) {
@@ -63,8 +95,15 @@ export function useChat(): UseChatReturn {
         }).finally(() => {
             setLoading(false)
             abortRef.current = null
+            // 流结束（含中断）后一次性写回最终消息；不在挂载/浏览时写库，避免误刷 updatedAt
+            const finalMessages: Message[] = [
+                ...messages,
+                userMsg,
+                { ...assistantMsg, content: assistantText },
+            ]
+            persist({ messages: finalMessages })
         })
-    }, [messages, loading])
+    }, [messages, loading, conversation, persist])
 
     const stop = useCallback(() => {
         abortRef.current?.abort()
@@ -75,7 +114,8 @@ export function useChat(): UseChatReturn {
         setMessages([])
         setLoading(false)
         setError(null)
-    }, [])
+        persist({ messages: [] })
+    }, [persist])
 
     return { messages, loading, error, send, stop, reset }
 }
