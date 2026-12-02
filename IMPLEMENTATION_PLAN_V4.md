@@ -140,9 +140,9 @@
   - `MessageBubble`：`reasoning` 非空时渲染 `<details className="reasoning-block"><summary>思考过程</summary>…</details>`（Markdown 渲染复用）
   - 验收：切 reasoner 发一条消息，思考块可折叠、刷新后仍在
 
-- [ ] **C5** 完整验证
-  - [x] 自动化：`npm run lint` + `npm run build` + `npm test` 全绿（65 tests，服务端 `typecheck` 同步通过）
-  - [ ] **手动冒烟（Feature C · 模型参数化）** —— ⏸️ 已延后，本期暂不执行（2026-12-02 决定）
+- [x] **C5** 完整验证
+  - [x] 自动化：`npm run lint` + `npm run build` + `npm test` 全绿（73 tests，服务端 `typecheck` 同步通过）
+  - [x] **手动冒烟（Feature C · 模型参数化）** —— ✅ M1–M11 全部通过（2026-12-03，含截断修复后的回归验证）
     - 前置：`npm run dev` 起前后端；打开 DevTools Network（看请求体）与 Application → Local Storage（看 `deepseek-chat-settings`）
     - 用例逐条执行，通过一条勾一条：
 
@@ -179,7 +179,7 @@
 | C2 · SettingsModal | ✅ |
 | C3 · 前端链路集成 | ✅ |
 | C4 · reasoner 思考展示 | ✅ |
-| C5 · 完整验证 | ⏸️ 自动化通过；模型/温度/max_tokens 手动冒烟已延后，本期暂不执行 |
+| C5 · 完整验证 | ✅ 自动化 + 手动冒烟 M1–M11 全部通过（2026-12-03） |
 
 ---
 
@@ -202,3 +202,9 @@
 - ✅ **A5 / B4 手动冒烟完成**：Feature A（S1–S9）与 Feature B（D1–D7）冒烟用例全部通过。
 - ⏸️ **Feature C（模型 / 温度 / max_tokens）手动冒烟延后**：本期不执行 M1–M11，代码实现（C1–C4）与自动化校验已完成，仅手动验证往后排。
 - 📝 **本期收尾状态**：除 Feature C 手动冒烟（已明确延后）外，Feature A / B / C 的实现与验证均已完成。
+
+### 2026-12-03
+
+- ✅ **Feature C 手动冒烟完成**：M1–M11 全部通过（含 M11 后端参数校验 curl 三条 400 用例）。
+- ✅ **M5 截断问题修复落地并回归验证**：`finish_reason` 解析与透传、`truncated` 标记持久化、琥珀色截断提示 + 【清空 max_tokens 并重发】救回出口、设置 Modal 对 reasoner + max_tokens < 4096 非阻断提醒；新增 8 个单测（73 passed）。技术层见 `BUG_NOTES.md` 第 9 条（仅本地不入 Git），规划层复盘见 `PLAN_LESSONS.md` 第 1 条（随本次提交入库）。
+- ✅ **提交前校验全绿**：`npm run lint` + `npm run build` + `npm run test`。
