@@ -1,6 +1,7 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { useChat } from './useChat'
+import { DEFAULT_SETTINGS } from './useSettings'
 import type { Conversation } from '../types/conversation'
 import type { SendChatOptions } from '../api/chat'
 
@@ -32,14 +33,14 @@ beforeEach(() => {
 describe('useChat', () => {
   it('用 conversation 的消息惰性初始化 state', () => {
     const conv = makeConv()
-    const { result } = renderHook(() => useChat(conv, syncSpy))
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
     expect(result.current.messages).toEqual(conv.messages)
     expect(result.current.loading).toBe(false)
     expect(result.current.error).toBeNull()
   })
 
   it('conversation 为 null 时初始化为空列表', () => {
-    const { result } = renderHook(() => useChat(null, syncSpy))
+    const { result } = renderHook(() => useChat(null, syncSpy, DEFAULT_SETTINGS))
     expect(result.current.messages).toEqual([])
   })
 
@@ -51,7 +52,7 @@ describe('useChat', () => {
       opts.onDone?.()
     })
 
-    const { result } = renderHook(() => useChat(conv, syncSpy))
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
 
     act(() => {
       result.current.send('新问题')
@@ -68,7 +69,7 @@ describe('useChat', () => {
 
   it('发送的历史不含占位的空 assistant 消息', async () => {
     const conv = makeConv()
-    const { result } = renderHook(() => useChat(conv, syncSpy))
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
 
     act(() => {
       result.current.send('新问题')
@@ -86,7 +87,7 @@ describe('useChat', () => {
   it('空白输入或 loading 中不触发 send', async () => {
     const conv = makeConv()
     mockedSend.mockImplementation(() => new Promise<void>(() => {})) // 永不 resolve → 保持 loading
-    const { result } = renderHook(() => useChat(conv, syncSpy))
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
 
     act(() => {
       result.current.send('   ')
@@ -108,7 +109,7 @@ describe('useChat', () => {
   it('首条消息且标题为默认值时自动生成标题并写库', async () => {
     const conv = makeConv({ title: '新对话' })
     const text = '一二三四五六七八九十一二三四五六七八九十一二三四五' // 25 字
-    const { result } = renderHook(() => useChat(conv, syncSpy))
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
 
     act(() => {
       result.current.send(text)
@@ -123,7 +124,7 @@ describe('useChat', () => {
 
   it('标题已是非默认值时不重复生成标题', async () => {
     const conv = makeConv({ title: '已有标题' })
-    const { result } = renderHook(() => useChat(conv, syncSpy))
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
 
     act(() => {
       result.current.send('随便说点什么')
@@ -138,7 +139,7 @@ describe('useChat', () => {
     mockedSend.mockImplementation(async (_m, opts: SendChatOptions) => {
       opts?.onError?.('上游炸了')
     })
-    const { result } = renderHook(() => useChat(conv, syncSpy))
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
 
     act(() => {
       result.current.send('触发错误')
@@ -153,7 +154,7 @@ describe('useChat', () => {
       captured = opts.signal
       return new Promise<void>(() => {}) // 挂起
     })
-    const { result } = renderHook(() => useChat(conv, syncSpy))
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
 
     act(() => {
       result.current.send('长任务')
@@ -167,9 +168,86 @@ describe('useChat', () => {
     expect(captured!.aborted).toBe(true)
   })
 
+  it('regenerate 截断旧回复并以相同历史重发', async () => {
+    const conv = makeConv({
+      messages: [
+        { id: 'u1', role: 'user', content: 'Q1' },
+        { id: 'a1', role: 'assistant', content: 'A1-old' },
+      ],
+    })
+    mockedSend.mockImplementation(async (_m, opts: SendChatOptions) => {
+      opts.onDelta('A1-new')
+      opts.onDone?.()
+    })
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
+
+    act(() => {
+      result.current.regenerate('a1')
+    })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    // 历史只到 u1，不含被丢弃的旧回复
+    expect(mockedSend.mock.calls[0][0]).toEqual([{ role: 'user', content: 'Q1' }])
+    // 旧 assistant 被新回复替换，列表长度不变
+    expect(result.current.messages).toHaveLength(2)
+    expect(result.current.messages[1]).toMatchObject({ role: 'assistant', content: 'A1-new' })
+  })
+
+  it('resendFrom 替换 user 内容并截断其后消息重发', async () => {
+    const conv = makeConv({
+      messages: [
+        { id: 'u1', role: 'user', content: 'Q1' },
+        { id: 'a1', role: 'assistant', content: 'A1' },
+        { id: 'u2', role: 'user', content: 'Q2' },
+        { id: 'a2', role: 'assistant', content: 'A2' },
+      ],
+    })
+    mockedSend.mockImplementation(async (_m, opts: SendChatOptions) => {
+      opts.onDelta('A1-v2')
+      opts.onDone?.()
+    })
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
+
+    act(() => {
+      result.current.resendFrom('u1', 'Q1-edited')
+    })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    expect(mockedSend.mock.calls[0][0]).toEqual([{ role: 'user', content: 'Q1-edited' }])
+    // u1 之后的消息全部被截断，只剩编辑后的 user + 新 assistant
+    expect(result.current.messages).toHaveLength(2)
+    expect(result.current.messages[0]).toMatchObject({ id: 'u1', content: 'Q1-edited' })
+    expect(result.current.messages[1]).toMatchObject({ role: 'assistant', content: 'A1-v2' })
+  })
+
+  it('loading 中禁止 regenerate / resendFrom', async () => {
+    const conv = makeConv({
+      messages: [
+        { id: 'u1', role: 'user', content: 'Q1' },
+        { id: 'a1', role: 'assistant', content: 'A1' },
+      ],
+    })
+    mockedSend.mockImplementation(() => new Promise<void>(() => {})) // 挂起保持 loading
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
+
+    act(() => {
+      result.current.send('占位请求')
+    })
+    await waitFor(() => expect(result.current.loading).toBe(true))
+
+    act(() => {
+      result.current.regenerate('a1')
+    })
+    act(() => {
+      result.current.resendFrom('u1', '改一下')
+    })
+    // 只有 send 那一次请求
+    expect(mockedSend).toHaveBeenCalledTimes(1)
+  })
+
   it('reset 清空当前会话消息并写库', () => {
     const conv = makeConv()
-    const { result } = renderHook(() => useChat(conv, syncSpy))
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
 
     act(() => {
       result.current.reset()
@@ -180,7 +258,7 @@ describe('useChat', () => {
   })
 
   it('仅挂载/浏览会话时不写库（避免误刷 updatedAt）', async () => {
-    renderHook(() => useChat(makeConv(), syncSpy))
+    renderHook(() => useChat(makeConv(), syncSpy, DEFAULT_SETTINGS))
     // 等待超过原 debounce(300ms) 窗口，确认挂载不会触发任何持久化写入
     await new Promise(r => setTimeout(r, 320))
     expect(mockedUpdate).not.toHaveBeenCalled()
@@ -196,7 +274,7 @@ describe('useChat', () => {
     // 让 db 返回最新对象，persist 才会回写内存
     mockedUpdate.mockResolvedValue(makeConv({ messages: [] }))
 
-    const { result } = renderHook(() => useChat(conv, syncSpy))
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
 
     act(() => {
       result.current.send('在吗')
@@ -209,5 +287,65 @@ describe('useChat', () => {
     expect(msgCall).toBeTruthy()
     expect(msgCall![1].messages).toHaveLength(3)
     expect(msgCall![1].messages![2]).toMatchObject({ role: 'assistant', content: '你好' })
+  })
+
+  it('send 将 settings 透传给 sendChat（model/temperature/max_tokens）', async () => {
+    const conv = makeConv()
+    mockedSend.mockImplementation(async (_m, opts: SendChatOptions) => {
+      opts.onDelta('ok')
+      opts.onDone?.()
+    })
+    const custom = { ...DEFAULT_SETTINGS, model: 'deepseek-reasoner' as const, temperature: 0.3, maxTokens: 512 }
+    const { result } = renderHook(() => useChat(conv, syncSpy, custom))
+
+    act(() => {
+      result.current.send('hi')
+    })
+    await waitFor(() => expect(mockedSend).toHaveBeenCalled())
+
+    const opts = mockedSend.mock.calls[0][1] as SendChatOptions
+    expect(opts.settings).toEqual(custom)
+  })
+
+  it('onReasoning 累积到 assistant 消息的 reasoning 字段并持久化', async () => {
+    const conv = makeConv()
+    mockedSend.mockImplementation(async (_m, opts: SendChatOptions) => {
+      opts.onReasoning?.('think-1')
+      opts.onReasoning?.('think-2')
+      opts.onDelta('answer')
+      opts.onDone?.()
+    })
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
+
+    act(() => {
+      result.current.send('问个难题')
+    })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    const assistant = result.current.messages[result.current.messages.length - 1]
+    expect(assistant).toMatchObject({ role: 'assistant', content: 'answer', reasoning: 'think-1think-2' })
+
+    const msgCall = mockedUpdate.mock.calls.find(c => c[1]?.messages !== undefined)
+    expect(msgCall).toBeTruthy()
+    const persistedAssistant = msgCall![1].messages![msgCall![1].messages!.length - 1]
+    expect(persistedAssistant).toMatchObject({ content: 'answer', reasoning: 'think-1think-2' })
+  })
+
+  it('没有 reasoning_content 时不写 reasoning 字段（避免持久化空字符串）', async () => {
+    const conv = makeConv()
+    mockedSend.mockImplementation(async (_m, opts: SendChatOptions) => {
+      opts.onDelta('just-content')
+      opts.onDone?.()
+    })
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
+
+    act(() => {
+      result.current.send('普通问题')
+    })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    const msgCall = mockedUpdate.mock.calls.find(c => c[1]?.messages !== undefined)
+    const persistedAssistant = msgCall![1].messages![msgCall![1].messages!.length - 1]
+    expect(persistedAssistant.reasoning).toBeUndefined()
   })
 })

@@ -150,6 +150,72 @@
   white-space: pre-wrap;
 }
 
+/* 消息操作条：气泡 hover 时浮现 */
+.msg-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.bubble:hover .msg-actions {
+  opacity: 1;
+}
+
+.msg-action-btn {
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-h);
+    border-color: var(--accent-border);
+  }
+
+  &.primary {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* 流式期间置灰，明确不可操作 */
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+
+    &:hover {
+      color: var(--text);
+      border-color: var(--border);
+    }
+  }
+}
+
+/* 编辑重发态：气泡内就地替换为 textarea */
+.bubble-edit-input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--accent-border);
+  background: var(--bg);
+  color: var(--text-h);
+  font-size: 14px;
+  font-family: inherit;
+  line-height: 1.6;
+  resize: vertical;
+  outline: none;
+}
+
+.bubble-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
 .typing-dot {
   display: inline-block;
   width: 8px;
@@ -475,4 +541,226 @@
 .modal-btn-save {
   background: var(--accent);
   color: #fff;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+/* ===== Settings Modal (Feature C) ===== */
+.settings-panel {
+  gap: 16px;
+}
+
+.settings-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-row-inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-value {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--accent);
+  padding: 1px 8px;
+  background: var(--accent-bg);
+  border-radius: 10px;
+  min-width: 32px;
+  text-align: center;
+}
+
+.settings-model-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-model-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s;
+
+  &:hover {
+    border-color: var(--accent);
+  }
+
+  &.active {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+  }
+
+  input[type='radio'] {
+    accent-color: var(--accent);
+    margin: 0;
+  }
+}
+
+.settings-model-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-h);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.settings-model-hint {
+  font-size: 12px;
+  color: var(--text);
+  margin-left: auto;
+}
+
+.settings-slider {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.settings-input {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-h);
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+
+  &:focus {
+    border-color: var(--accent);
+  }
+
+  &.invalid {
+    border-color: #d33;
+  }
+}
+
+.settings-hint {
+  font-size: 12px;
+  color: var(--text);
+  opacity: 0.75;
+}
+
+.settings-hint-inline {
+  font-size: 12px;
+  color: var(--text);
+  opacity: 0.85;
+  flex: 1;
+}
+
+.settings-error {
+  font-size: 12px;
+  color: #d33;
+}
+
+/* 自定义开关：隐藏原生 checkbox，用 span 画轨道 + 圆点 */
+.settings-switch {
+  position: relative;
+  display: inline-block;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+
+  input {
+    position: absolute;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+    z-index: 1;
+  }
+}
+
+.settings-switch-track {
+  position: absolute;
+  inset: 0;
+  background: var(--border);
+  border-radius: 999px;
+  transition: background 0.15s;
+  pointer-events: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.15s;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  }
+}
+
+.settings-switch input:checked + .settings-switch-track {
+  background: var(--accent);
+
+  &::after {
+    transform: translateX(16px);
+  }
+}
+
+/* ===== Reasoner 思考过程折叠块 (Feature C) ===== */
+.reasoning-block {
+  margin-bottom: 8px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--accent-bg);
+  padding: 6px 10px;
+  font-size: 13px;
+
+  summary {
+    cursor: pointer;
+    color: var(--accent);
+    font-weight: 500;
+    user-select: none;
+    outline: none;
+
+    &::marker {
+      color: var(--accent);
+    }
+  }
+
+  &[open] summary {
+    margin-bottom: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+.reasoning-content {
+  color: var(--text);
+  line-height: 1.6;
+  opacity: 0.9;
+
+  /* 思考块内部 Markdown 元素收紧外边距，避免折叠区过高 */
+  p {
+    margin: 4px 0;
+  }
+
+  pre {
+    margin: 6px 0;
+  }
 }

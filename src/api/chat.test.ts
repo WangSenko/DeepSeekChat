@@ -4,7 +4,7 @@ import { parseFrame } from './chat'
 describe('parseFrame', () => {
   it('解析单个 delta 内容帧', () => {
     const frame = 'data: {"choices":[{"delta":{"content":"Hello"}}]}'
-    expect(parseFrame(frame)).toBe('Hello')
+    expect(parseFrame(frame)).toEqual({ content: 'Hello', reasoning: '' })
   })
 
   it('累积同一帧内多个 data 行的内容', () => {
@@ -12,7 +12,7 @@ describe('parseFrame', () => {
       'data: {"choices":[{"delta":{"content":"foo"}}]}',
       'data: {"choices":[{"delta":{"content":"bar"}}]}',
     ].join('\n')
-    expect(parseFrame(frame)).toBe('foobar')
+    expect(parseFrame(frame)).toEqual({ content: 'foobar', reasoning: '' })
   })
 
   it('识别 [DONE] 结束标记', () => {
@@ -34,6 +34,25 @@ describe('parseFrame', () => {
 
   it('忽略非 data: 开头的行（如注释行）', () => {
     const frame = ': keep-alive\ndata: {"choices":[{"delta":{"content":"ok"}}]}'
-    expect(parseFrame(frame)).toBe('ok')
+    expect(parseFrame(frame)).toEqual({ content: 'ok', reasoning: '' })
+  })
+
+  it('解析 reasoning_content 到 reasoning 字段', () => {
+    const frame = 'data: {"choices":[{"delta":{"reasoning_content":"思考中"}}]}'
+    expect(parseFrame(frame)).toEqual({ content: '', reasoning: '思考中' })
+  })
+
+  it('同时解析 content 与 reasoning_content', () => {
+    const frame = 'data: {"choices":[{"delta":{"content":"ans","reasoning_content":"think"}}]}'
+    expect(parseFrame(frame)).toEqual({ content: 'ans', reasoning: 'think' })
+  })
+
+  it('累积多行中的 reasoning_content', () => {
+    const frame = [
+      'data: {"choices":[{"delta":{"reasoning_content":"a"}}]}',
+      'data: {"choices":[{"delta":{"reasoning_content":"b"}}]}',
+      'data: {"choices":[{"delta":{"content":"c"}}]}',
+    ].join('\n')
+    expect(parseFrame(frame)).toEqual({ content: 'c', reasoning: 'ab' })
   })
 })

@@ -452,17 +452,16 @@ DeepSeekChat/
 
 - [x] Markdown + 代码高亮渲染（`react-markdown` + `rehype-highlight`）——已完成，见 IMPLEMENTATION_PLAN_V2.md「Feature A」
 - [x] 多会话管理（左侧边栏 + IndexedDB 持久化）——已完成并提交，持久化 bug 已修复，见 IMPLEMENTATION_PLAN_V2.md「Feature B」
-- [ ] System Prompt 配置面板
-- [ ] 模型 / 温度 / max_tokens 参数化
-- [ ] 消息级操作：复制、重新生成、编辑重发
+- [x] System Prompt 配置面板——第三期已完成（创建时弹窗选角色、右上角 chip 只读展示、空状态引导），见 IMPLEMENTATION_PLAN_V3.md
+- [x] 模型 / 温度 / max_tokens 参数化——第四期已完成（含 reasoner 思考过程展示），见 IMPLEMENTATION_PLAN_V4.md「Feature C」（手动冒烟 M1–M11 已明确延后）
+- [x] 消息级操作：复制、重新生成、编辑重发——第四期已完成，见 IMPLEMENTATION_PLAN_V4.md「Feature A」
 - [ ] 生产部署方案（Docker / Vercel Serverless / 云服务器）
 - [x] 单元测试（Vitest + Testing Library）——已落地，见「八、单元测试」
 - [ ] E2E 测试（Playwright）
-- [ ] **输入草稿保留（可配置项）**：切换会话时保留 `ChatInput` 中未发送的草稿
+- [x] **输入草稿保留**——第四期已完成，且从“可配置开关”改为“会话级始终保留”（无全局开关），见 IMPLEMENTATION_PLAN_V4.md「Feature B」与关键设计决策 5
   - 背景：第二期修复 `set-state-in-effect` 时，`useChat` 的会话切换重置改为 **key 重挂载** 方案（见 `App.tsx` 的 `ChatPanel`），副作用是切换会话会重置输入框，未发送的草稿丢失
-  - 目标：新增**可配置开关**（默认关闭，保持当前行为）；开启后按会话 `id` 缓存草稿，切回该会话时恢复输入框内容
-  - 涉及：`ChatInput`（草稿受控化，支持外部传入初始值/onChange 上报）、`App.tsx`/`useChat`（会话切换时机）、新增草稿存储（localStorage 或 IndexedDB）与配置项读写
-  - 验收：开关开启时，A 会话输入未发送文字 → 切到 B → 切回 A，草稿仍在；开关关闭时维持现状（切换即清空）
+  - 实现：草稿按会话 `id` 缓存于 `deepseek-chat-drafts`（localStorage）；`ChatInput` 草稿受控化（外部初始值 + onChange 上报）；发送成功 / 清空会话时清除对应草稿
+  - 验收：任意会话输入未发送文字 → 切到 B → 切回 A，草稿仍在；刷新页面草稿不丢（已手动冒烟 D1–D7 通过）
 
 ---
 
@@ -513,7 +512,7 @@ DeepSeekChat/
 | `npm run test:watch` | 监听模式 |
 | `npm run test:coverage` | 生成覆盖率报告 |
 
-### 覆盖范围（6 文件 / 40 用例）
+### 覆盖范围（6 文件 / 43 用例）
 
 | 测试文件 | 覆盖点 |
 | --- | --- |
@@ -521,7 +520,7 @@ DeepSeekChat/
 | `src/db/db.test.ts` | IndexedDB CRUD、按 `updatedAt` 倒序、缺失 id 处理 |
 | `src/components/SidebarItem.test.tsx` | 渲染、点击选中、删除阻止冒泡、双击重命名、Esc 取消 |
 | `src/components/Sidebar.test.tsx` | 列表渲染、新建按钮、active 高亮、空列表 |
-| `src/hooks/useConversations.test.ts` | 首次自动建会话、增删改查、删除末位自动补位、选中切换 |
+| `src/hooks/useConversations.test.ts` | 首次加载空列表不自动创建、增删改查、删除末位后列表空且 currentId 置空、选中切换 |
 | `src/hooks/useChat.test.ts` | 惰性初始化、send 与 onDelta 累积、历史构造、空/loading 拦截、自动标题、onError、stop 中止、reset |
 
 > **附带修复**：单测发现并修复了 `useConversations.removeConversation` 在 `setConversations` 更新函数内调用 `setCurrentId` 导致的执行顺序 bug（删除最后一个会话后 `currentId` 会变成 `null`，界面失去选中）。
