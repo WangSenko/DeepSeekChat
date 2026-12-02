@@ -10,7 +10,8 @@ export interface UseChatReturn {
     loading: boolean
     error: string | null
     send: (text: string) => void
-    regenerate: (assistantMsgId: string) => void
+    /** settingsOverride：单次请求覆盖全局设置（如截断后「清空 max_tokens 并重发」） */
+    regenerate: (assistantMsgId: string, settingsOverride?: Partial<ChatSettings>) => void
     resendFrom: (userMsgId: string, newText: string) => void
     stop: () => void
     reset: () => void
@@ -65,6 +66,7 @@ export function useChat(
             history: Array<Pick<Message, 'role' | 'content'>>,
             nextMessages: Message[],
             assistantMsgId: string,
+            settingsOverride?: Partial<ChatSettings>,
         ) => {
             setMessages(nextMessages)
 
@@ -75,9 +77,10 @@ export function useChat(
 
             let assistantText = ''
             let assistantReasoning = ''
+            let truncated = false
             sendChat(history, {
                 signal: controller.signal,
-                settings: settingsRef.current,
+                settings: { ...settingsRef.current, ...settingsOverride },
                 onDelta(chunk) {
                     assistantText += chunk
                     setMessages(prev =>
@@ -104,14 +107,29 @@ export function useChat(
                 onError(err: string) {
                     setError(err)
                 },
+                // 上游终止态：'length' = max_tokens 预算耗尽（reasoner 的思考也计入），
+                // 内容有效但不完整 → 打截断标记并即时反映到 UI，随消息持久化
+                onDone(finishReason: string | null) {
+                    if (finishReason !== 'length') return
+                    truncated = true
+                    setMessages(prev =>
+                        prev.map(msg => {
+                            if (msg.id === assistantMsgId) {
+                                return { ...msg, truncated: true }
+                            }
+                            return msg
+                        })
+                    )
+                },
             }).finally(() => {
                 setLoading(false)
                 abortRef.current = null
-                // 流结束（含中断）后一次性写回最终消息（含 reasoning）
+                // 流结束（含中断）后一次性写回最终消息（含 reasoning / 截断标记）
                 const finalMessages = nextMessages.map(msg => {
                     if (msg.id !== assistantMsgId) return msg
                     const next: Message = { ...msg, content: assistantText }
                     if (assistantReasoning) next.reasoning = assistantReasoning
+                    if (truncated) next.truncated = true
                     return next
                 })
                 persist({ messages: finalMessages })
@@ -157,7 +175,7 @@ export function useChat(
     }, [messages, loading, conversation, persist, buildHistory, runStream])
 
     // 重新生成：截断至该 assistant 前的 user 消息（含），丢弃旧回复后重发
-    const regenerate = useCallback((assistantMsgId: string) => {
+    const regenerate = useCallback((assistantMsgId: string, settingsOverride?: Partial<ChatSettings>) => {
         if (loading || !conversation) return
         const idx = messages.findIndex(m => m.id === assistantMsgId && m.role === 'assistant')
         if (idx <= 0) return
@@ -165,7 +183,7 @@ export function useChat(
 
         const base = messages.slice(0, idx)
         const assistantMsg: Message = { id: genId(), role: 'assistant', content: '' }
-        runStream(buildHistory(base), [...base, assistantMsg], assistantMsg.id)
+        runStream(buildHistory(base), [...base, assistantMsg], assistantMsg.id, settingsOverride)
     }, [messages, loading, conversation, buildHistory, runStream])
 
     // 编辑重发：替换该 user 消息内容并截断其后全部消息，重新请求

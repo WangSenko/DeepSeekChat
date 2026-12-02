@@ -673,6 +673,12 @@
   color: #d33;
 }
 
+/* 非阻断风险提示（如 reasoner + 过小 max_tokens）：琥珀色区别于红色报错 */
+.settings-warn {
+  font-size: 12px;
+  color: #b45309;
+}
+
 /* 自定义开关：隐藏原生 checkbox，用 span 画轨道 + 圆点 */
 .settings-switch {
   position: relative;
@@ -762,5 +768,23 @@
 
   pre {
     margin: 6px 0;
+  }
+}
+
+/* ===== max_tokens 截断标记（finish_reason=length） ===== */
+.truncated-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 1px dashed #f59e0b;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #b45309;
+  font-size: 13px;
+
+  .msg-action-btn {
+    flex-shrink: 0;
   }
 }

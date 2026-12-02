@@ -348,4 +348,64 @@ describe('useChat', () => {
     const persistedAssistant = msgCall![1].messages![msgCall![1].messages!.length - 1]
     expect(persistedAssistant.reasoning).toBeUndefined()
   })
+
+  it('onDone 报 length 时给 assistant 消息打 truncated 标记并持久化', async () => {
+    const conv = makeConv()
+    mockedSend.mockImplementation(async (_m, opts: SendChatOptions) => {
+      opts.onReasoning?.('思考片段')
+      opts.onDone?.('length')
+    })
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
+
+    act(() => {
+      result.current.send('会触发截断的问题')
+    })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    // 内存态：空气泡 + 截断标记（UI 据此渲染截断提示而非永久加载点）
+    expect(result.current.messages[2]).toMatchObject({ role: 'assistant', content: '', truncated: true })
+
+    // 持久化：写库的最终 messages 也带截断标记，刷新后仍可见
+    const msgCall = mockedUpdate.mock.calls.find(c => c[1]?.messages !== undefined)
+    expect(msgCall![1].messages![2]).toMatchObject({ truncated: true })
+  })
+
+  it('onDone 报 stop 或未报终止态时不打 truncated 标记', async () => {
+    const conv = makeConv()
+    mockedSend.mockImplementation(async (_m, opts: SendChatOptions) => {
+      opts.onDelta('完整回答')
+      opts.onDone?.('stop')
+    })
+    const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
+
+    act(() => {
+      result.current.send('正常问题')
+    })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    expect(result.current.messages[2].truncated).toBeUndefined()
+  })
+
+  it('regenerate 支持 settingsOverride：截断后以不限额度重发', async () => {
+    const conv = makeConv({
+      messages: [
+        { id: 'u1', role: 'user', content: 'Q1' },
+        { id: 'a1', role: 'assistant', content: '残', truncated: true },
+      ],
+    })
+    mockedSend.mockImplementation(async (_m, opts: SendChatOptions) => {
+      opts.onDelta('A1-full')
+      opts.onDone?.('stop')
+    })
+    const limited = { ...DEFAULT_SETTINGS, maxTokens: 256 }
+    const { result } = renderHook(() => useChat(conv, syncSpy, limited))
+
+    act(() => {
+      result.current.regenerate('a1', { maxTokens: null })
+    })
+    await waitFor(() => expect(mockedSend).toHaveBeenCalled())
+
+    // 本次请求用 override 后的设置（maxTokens 被清空），其余字段仍取全局设置
+    expect(mockedSend.mock.calls[0][1].settings).toEqual({ ...limited, maxTokens: null })
+  })
 })

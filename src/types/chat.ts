@@ -8,6 +8,8 @@ export interface Message {
     content: string
     /** 仅 reasoner 模型使用：思考过程原文，与 content 分开存储与渲染 */
     reasoning?: string
+    /** 截断标记：上游以 finish_reason='length' 结束（max_tokens 预算耗尽），内容不完整 */
+    truncated?: boolean
 }
 
 export interface ChatRequestPayload {

@@ -8,7 +8,8 @@ export interface SendChatOptions {
     onDelta: (chunk: string) => void
     /** Feature C：reasoner 模型的思考过程增量回调 */
     onReasoning?: (chunk: string) => void
-    onDone?: () => void
+    /** 流结束回调；finishReason 为上游终止态（'stop' 完整 / 'length' 被 max_tokens 截断等），未拿到时为 null */
+    onDone?: (finishReason: string | null) => void
     onError?: (message: string) => void
 }
 
@@ -52,6 +53,8 @@ export async function sendChat(
     const reader = res.body.getReader()
     const decoder = new TextDecoder('utf-8')
     let buffer = ''
+    // 上游终止态：末帧 choices[0].finish_reason；'length' 表示 max_tokens 预算耗尽（截断）
+    let finishReason: string | null = null
 
     try {
         while (true) {
@@ -68,7 +71,7 @@ export async function sendChat(
                 const result = parseFrame(frame)
 
                 if (result === 'done') {
-                    onDone?.()
+                    onDone?.(finishReason)
                     return
                 }
 
@@ -79,10 +82,11 @@ export async function sendChat(
                 if (result && typeof result === 'object') {
                     if (result.content) onDelta(result.content)
                     if (result.reasoning) onReasoning?.(result.reasoning)
+                    if (result.finishReason) finishReason = result.finishReason
                 }
             }
         }
-        onDone?.()
+        onDone?.(finishReason)
     } catch(err) {
         if ((err as Error).name === 'AbortError') return
         onError?.((err as Error).message || '读取流失败')
@@ -95,15 +99,23 @@ export async function sendChat(
  * 解析单个 SSE 帧：
  * - `event: error` → 'error'
  * - `data: [DONE]` → 'done'
- * - 否则累积 delta.content 与 delta.reasoning_content 到 { content, reasoning }
- * - 完全无内容时返回 null（例如注释行 / 截断的 JSON）
+ * - 否则累积 delta.content 与 delta.reasoning_content，并提取 choices[0].finish_reason
+ * - 三者皆无时返回 null（例如注释行 / 截断的 JSON）
  */
+export interface ParsedFrame {
+    content: string
+    reasoning: string
+    /** 上游终止态，仅末帧携带；流中间帧为 null */
+    finishReason: string | null
+}
+
 export const parseFrame = (
     frame: string,
-): { content: string; reasoning: string } | 'done' | 'error' | null => {
+): ParsedFrame | 'done' | 'error' | null => {
     const lines = frame.split('\n')
     let content = ''
     let reasoning = ''
+    let finishReason: string | null = null
     for (const line of lines) {
         if (line.startsWith('event: error')) {
             return 'error'
@@ -122,11 +134,15 @@ export const parseFrame = (
             const r = delta?.reasoning_content
             if (typeof c === 'string') content += c
             if (typeof r === 'string') reasoning += r
+            // 终止态只在末帧出现（stop / length / content_filter …），是截断诊断的关键字段
+            const fr = json.choices?.[0]?.finish_reason
+            if (typeof fr === 'string' && fr) finishReason = fr
         } catch {
             // 忽略无法解析的帧（如流式传输中被截断的 JSON），保留已累积内容
         }
     }
 
-    if (!content && !reasoning) return null
-    return { content, reasoning }
+    // 末帧可能 content 为空串但携带 finish_reason（如 reasoner 思考阶段被截断），不能当 null 丢弃
+    if (!content && !reasoning && !finishReason) return null
+    return { content, reasoning, finishReason }
 }

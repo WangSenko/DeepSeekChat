@@ -8,9 +8,10 @@ interface ChatWindowProps {
   loading?: boolean
   onRegenerate?: (id: string) => void
   onResend?: (id: string, newText: string) => void
+  onTruncatedResend?: (id: string) => void
 }
 
-const ChatWindow = ({ messages, loading, onRegenerate, onResend }: ChatWindowProps) => {
+const ChatWindow = ({ messages, loading, onRegenerate, onResend, onTruncatedResend }: ChatWindowProps) => {
 
     const bottomRef = useRef<HTMLDivElement>(null)
 
@@ -41,6 +42,7 @@ const ChatWindow = ({ messages, loading, onRegenerate, onResend }: ChatWindowPro
                     actionsDisabled={loading}
                     onRegenerate={onRegenerate}
                     onResend={onResend}
+                    onTruncatedResend={onTruncatedResend}
                 />
             ))}
             {/* 这个空 div 是滚动锚点 */}

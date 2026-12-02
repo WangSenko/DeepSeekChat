@@ -13,10 +13,12 @@ interface MessageBubbleProps {
   actionsDisabled?: boolean
   onRegenerate?: (id: string) => void
   onResend?: (id: string, newText: string) => void
+  /** 截断（finish_reason=length）后的救回出口：清空 max_tokens 并重发 */
+  onTruncatedResend?: (id: string) => void
 }
 
-const MessageBubble = ({ message, isLastAssistant, actionsDisabled, onRegenerate, onResend }: MessageBubbleProps) => {
-    const { role, content, reasoning } = message
+const MessageBubble = ({ message, isLastAssistant, actionsDisabled, onRegenerate, onResend, onTruncatedResend }: MessageBubbleProps) => {
+    const { role, content, reasoning, truncated } = message
     const [editing, setEditing] = useState(false)
     const [draft, setDraft] = useState(content)
 
@@ -96,7 +98,24 @@ const MessageBubble = ({ message, isLastAssistant, actionsDisabled, onRegenerate
                     )}
                 </div>
             ): (
-                <span className="typing-dot" />
+                /* 加载点只在流式期间显示：流结束后仍为空（截断/出错）时不再转圈，
+                   截断场景由下方 truncated-tip 自解释，避免「空气泡 + 永久加载点」 */
+                actionsDisabled ? <span className="typing-dot" /> : null
+            )}
+            {/* max_tokens 预算耗尽（finish_reason=length）：内容有效但不完整，显式告知 + 救回出口 */}
+            {role === 'assistant' && truncated && (
+                <div className="truncated-tip">
+                    <span>本次回复因达到 max_tokens 被截断，内容可能不完整</span>
+                    {isLastAssistant && onTruncatedResend && (
+                        <button
+                            className="msg-action-btn"
+                            disabled={actionsDisabled}
+                            onClick={() => onTruncatedResend(message.id)}
+                        >
+                            清空 max_tokens 并重发
+                        </button>
+                    )}
+                </div>
             )}
             {content && (
                 <MessageActions

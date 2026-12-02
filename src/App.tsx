@@ -19,6 +19,7 @@ function ChatPanel({
     conversation,
     syncConversation,
     settings,
+    updateSettings,
     getDraft,
     setDraft,
     clearDraft,
@@ -27,6 +28,7 @@ function ChatPanel({
     conversation: Conversation
     syncConversation: (conv: Conversation) => void
     settings: ChatSettings
+    updateSettings: (patch: Partial<ChatSettings>) => void
     getDraft: (id: string) => string
     setDraft: (id: string, text: string) => void
     clearDraft: (id: string) => void
@@ -52,6 +54,13 @@ function ChatPanel({
         // 清空当前会话时同步清除其草稿，避免遗留脏数据
         clearDraft(conversation.id)
     }, [reset, clearDraft, conversation.id])
+
+    // 截断救回：清空全局 max_tokens（后续发送同步生效），并以不限额度重发该条
+    // 本次请求走 settingsOverride，避免 updateSettings 状态尚未刷新时读到旧额度
+    const handleTruncatedResend = useCallback((msgId: string) => {
+        updateSettings({ maxTokens: null })
+        regenerate(msgId, { maxTokens: null })
+    }, [updateSettings, regenerate])
 
     return (
         <>
@@ -79,6 +88,7 @@ function ChatPanel({
                     loading={loading}
                     onRegenerate={regenerate}
                     onResend={resendFrom}
+                    onTruncatedResend={handleTruncatedResend}
                 />
 
                 {error && (
@@ -126,6 +136,7 @@ function App() {
                         conversation={convHook.currentConversation}
                         syncConversation={convHook.syncConversation}
                         settings={settings}
+                        updateSettings={updateSettings}
                         getDraft={getDraft}
                         setDraft={setDraft}
                         clearDraft={clearDraft}
