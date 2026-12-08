@@ -3,7 +3,7 @@ import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { logger } from 'hono/logger'
-import chatRoute from './routes/chat'
+import chatRoute from './routes/chat.js'
 
 if (!process.env.DEEPSEEK_API_KEY) {
   console.error(

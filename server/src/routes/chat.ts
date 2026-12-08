@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { chatCompletion, type ChatMessage, type ChatModel } from '../services/deepseek'
+import { chatCompletion, type ChatMessage, type ChatModel } from '../services/deepseek.js'
 
 const chatRoute = new Hono()
 
@@ -89,13 +89,15 @@ chatRoute.post('/chat', async (c) => {
 
 function isValidMessages(value: unknown): value is ChatMessage[] {
     if (!Array.isArray(value) || value.length === 0) return false
-    return value.every(
-        (m) => 
-            typeof m === 'object' &&
-            m !== null &&
-            (m.role === 'system' || m.role === 'user' || m.role === 'assistant') &&
-            typeof m.content === 'string'
-    )
+    // Array.isArray 只能窄化到 any[]，这里显式把元素当 unknown 逐字段校验
+    return value.every((item: unknown): boolean => {
+        if (typeof item !== 'object' || item === null) return false
+        const { role, content } = item as Partial<ChatMessage>
+        return (
+            (role === 'system' || role === 'user' || role === 'assistant') &&
+            typeof content === 'string'
+        )
+    })
 }
 
 export default chatRoute
