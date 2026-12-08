@@ -30,7 +30,7 @@ const CodeBlock = ({ className, children }: CodeBlockProps) => {
         <div className="code-block">
             <div className="code-block-header">
                 <span className="code-block-lang">{lang}</span>
-                <button className="code-block-copy" onClick={handleCopy}>
+                <button className="code-block-copy" onClick={() => { void handleCopy() }}>
                     {copied ? '已复制' : '复制代码'}
                 </button>
             </div>

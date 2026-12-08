@@ -109,6 +109,21 @@ export interface ParsedFrame {
     finishReason: string | null
 }
 
+/**
+ * 上游 SSE 单帧 data 反序列化后的结构。
+ * 只声明读取到的字段（上游还会带 id/model/usage 等），未知字段一律忽略；
+ * 所有属性都可缺——流式帧、错误帧、被截断的 JSON 都可能只带其中一部分。
+ */
+interface StreamChunk {
+    choices?: Array<{
+        delta?: {
+            content?: unknown
+            reasoning_content?: unknown
+        }
+        finish_reason?: unknown
+    }>
+}
+
 export const parseFrame = (
     frame: string,
 ): ParsedFrame | 'done' | 'error' | null => {
@@ -128,7 +143,7 @@ export const parseFrame = (
         if (data === '[DONE]') return 'done'
 
         try {
-            const json = JSON.parse(data)
+            const json = JSON.parse(data) as StreamChunk
             const delta = json.choices?.[0]?.delta
             const c = delta?.content
             const r = delta?.reasoning_content

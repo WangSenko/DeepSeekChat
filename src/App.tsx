@@ -126,8 +126,8 @@ function App() {
                 currentId={convHook.currentId}
                 onSelect={convHook.selectConversation}
                 onCreate={() => setPickOpen(true)}
-                onDelete={convHook.removeConversation}
-                onRename={convHook.renameConversation}
+                onDelete={(id) => { void convHook.removeConversation(id) }}
+                onRename={(id, title) => { void convHook.renameConversation(id, title) }}
             />
             <div className="app-content">
                 {convHook.currentConversation ? (

@@ -27,7 +27,8 @@ const useConversations = (): UseConversationsReturn => {
     const [loading, setLoading] = useState(true)
 
     useEffect(() => {
-        (async () => {
+        // void：effect 回调不能返回 Promise，读取失败时由 setLoading 保底
+        void (async () => {
             const all = await getAllConversations()
             // 库为空时不自动创建：创建统一走「选择角色」流程，UI 展示空状态引导
             setConversations(all)

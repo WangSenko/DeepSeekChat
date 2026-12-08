@@ -30,3 +30,5 @@ BUG_NOTES.md
 server/.env
 .env
 .env.local
+
+DEPLOY.md

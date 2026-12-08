@@ -49,7 +49,7 @@ describe('useChat', () => {
     mockedSend.mockImplementation(async (_msgs, opts: SendChatOptions) => {
       opts.onDelta('Hel')
       opts.onDelta('lo')
-      opts.onDone?.()
+      opts.onDone?.(null)
     })
 
     const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
@@ -131,7 +131,9 @@ describe('useChat', () => {
     })
     await waitFor(() => expect(mockedSend).toHaveBeenCalled())
 
-    expect(mockedUpdate).not.toHaveBeenCalledWith(conv.id, { title: expect.any(String) })
+    // 直接检查写库补丁里没出现过 title（expect.any 会引入 any，这里改用类型安全的断言）
+    const titlePatches = mockedUpdate.mock.calls.filter(([, patch]) => patch.title !== undefined)
+    expect(titlePatches).toHaveLength(0)
   })
 
   it('onError 回调设置 error 状态', async () => {
@@ -177,7 +179,7 @@ describe('useChat', () => {
     })
     mockedSend.mockImplementation(async (_m, opts: SendChatOptions) => {
       opts.onDelta('A1-new')
-      opts.onDone?.()
+      opts.onDone?.(null)
     })
     const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
 
@@ -204,7 +206,7 @@ describe('useChat', () => {
     })
     mockedSend.mockImplementation(async (_m, opts: SendChatOptions) => {
       opts.onDelta('A1-v2')
-      opts.onDone?.()
+      opts.onDone?.(null)
     })
     const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
 
@@ -269,7 +271,7 @@ describe('useChat', () => {
     const conv = makeConv()
     mockedSend.mockImplementation(async (_m, opts: SendChatOptions) => {
       opts.onDelta('你好')
-      opts.onDone?.()
+      opts.onDone?.(null)
     })
     // 让 db 返回最新对象，persist 才会回写内存
     mockedUpdate.mockResolvedValue(makeConv({ messages: [] }))
@@ -293,7 +295,7 @@ describe('useChat', () => {
     const conv = makeConv()
     mockedSend.mockImplementation(async (_m, opts: SendChatOptions) => {
       opts.onDelta('ok')
-      opts.onDone?.()
+      opts.onDone?.(null)
     })
     const custom = { ...DEFAULT_SETTINGS, model: 'deepseek-reasoner' as const, temperature: 0.3, maxTokens: 512 }
     const { result } = renderHook(() => useChat(conv, syncSpy, custom))
@@ -303,7 +305,7 @@ describe('useChat', () => {
     })
     await waitFor(() => expect(mockedSend).toHaveBeenCalled())
 
-    const opts = mockedSend.mock.calls[0][1] as SendChatOptions
+    const opts = mockedSend.mock.calls[0][1]
     expect(opts.settings).toEqual(custom)
   })
 
@@ -313,7 +315,7 @@ describe('useChat', () => {
       opts.onReasoning?.('think-1')
       opts.onReasoning?.('think-2')
       opts.onDelta('answer')
-      opts.onDone?.()
+      opts.onDone?.(null)
     })
     const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
 
@@ -335,7 +337,7 @@ describe('useChat', () => {
     const conv = makeConv()
     mockedSend.mockImplementation(async (_m, opts: SendChatOptions) => {
       opts.onDelta('just-content')
-      opts.onDone?.()
+      opts.onDone?.(null)
     })
     const { result } = renderHook(() => useChat(conv, syncSpy, DEFAULT_SETTINGS))
 

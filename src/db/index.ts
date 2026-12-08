@@ -1,15 +1,27 @@
-import { openDB, type IDBPDatabase } from 'idb'
+import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { Conversation } from '../types/conversation'
 
 const DB_NAME = 'deepseek-chat-db'
 const DB_VERSION = 1
 const STORE_NAME = 'conversations'
 
-let dbPromise: Promise<IDBPDatabase> | null = null
+/**
+ * 给 idb 声明库结构，让 getAllFromIndex / get / put 直接返回 Conversation
+ * 而不是 any（否则上层拿不到类型约束）。
+ */
+interface ChatDBSchema extends DBSchema {
+    conversations: {
+        key: string
+        value: Conversation
+        indexes: { updatedAt: number }
+    }
+}
+
+let dbPromise: Promise<IDBPDatabase<ChatDBSchema>> | null = null
 
 const getDB = () => {
     if (!dbPromise) {
-        dbPromise = openDB(DB_NAME, DB_VERSION, {
+        dbPromise = openDB<ChatDBSchema>(DB_NAME, DB_VERSION, {
             upgrade(db) {
                 const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' })
                 store.createIndex('updatedAt', 'updatedAt')

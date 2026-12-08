@@ -78,7 +78,8 @@ export function useChat(
             let assistantText = ''
             let assistantReasoning = ''
             let truncated = false
-            sendChat(history, {
+            // void：流式请求不阻塞 UI，中止/错误已在 onDone/onError/finally 内部消化
+            void sendChat(history, {
                 signal: controller.signal,
                 settings: { ...settingsRef.current, ...settingsOverride },
                 onDelta(chunk) {
@@ -132,7 +133,7 @@ export function useChat(
                     if (truncated) next.truncated = true
                     return next
                 })
-                persist({ messages: finalMessages })
+                void persist({ messages: finalMessages })
             })
         },
         [persist]
@@ -164,7 +165,7 @@ export function useChat(
 
         if (!conversation.title || conversation.title === '新对话') {
             const title = trimmed.slice(0, 20) + (trimmed.length > 20 ? '...' : '')
-            persist({ title })
+            void persist({ title })
         }
 
         runStream(
@@ -210,7 +211,7 @@ export function useChat(
         setMessages([])
         setLoading(false)
         setError(null)
-        persist({ messages: [] })
+        void persist({ messages: [] })
     }, [persist])
 
     return { messages, loading, error, send, regenerate, resendFrom, stop, reset }

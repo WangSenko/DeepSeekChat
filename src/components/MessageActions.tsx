@@ -32,7 +32,7 @@ const MessageActions = ({ role, copyText, isLastAssistant, disabled, onRegenerat
 
     return (
         <div className="msg-actions">
-            <button className="msg-action-btn" onClick={handleCopy}>
+            <button className="msg-action-btn" onClick={() => { void handleCopy() }}>
                 {copied ? '已复制' : '复制'}
             </button>
             {role === 'user' && onEdit && (
