@@ -1,0 +1,20 @@
+# 依赖与构建产物（镜像内会重新生成）
+node_modules
+dist
+dist-ssr
+server/node_modules
+server/dist
+
+# 版本控制与本地环境
+.git
+.gitignore
+
+# 密钥：绝不进镜像
+.env
+.env.local
+server/.env
+server/.env.local
+
+# 日志与系统文件
+*.log
+.DS_Store

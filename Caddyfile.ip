@@ -1,0 +1,20 @@
+# 备案审核期间临时使用：纯 HTTP + IP 访问，不尝试 TLS
+# 启用: cp Caddyfile.ip Caddyfile && docker compose restart web
+# 上线: git checkout Caddyfile && docker compose restart web
+
+:80 {
+	encode gzip zstd
+	root * /srv
+
+	handle /api/* {
+		reverse_proxy api:3001 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		try_files {path} /index.html
+		file_server
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+	}
+}

@@ -1,0 +1,18 @@
+your-domain.com {
+	encode gzip zstd
+	root * /srv
+
+	# API 反向代理：关闭响应缓冲，保证 SSE 逐字流式下发
+	handle /api/* {
+		reverse_proxy api:3001 {
+			flush_interval -1
+		}
+	}
+
+	# 前端静态资源 + SPA history 回退
+	handle {
+		try_files {path} /index.html
+		file_server
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+	}
+}
