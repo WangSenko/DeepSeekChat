@@ -1,0 +1,33 @@
+name: Deploy
+
+# push 到 main 后，自动 SSH 到云服务器：git pull + docker compose 重建并重启。
+# 手动触发也支持（workflow_dispatch）。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# 同一时间只允许一个部署，避免并发拉起多个 compose
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH 到服务器执行部署
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}       # 服务器公网 IP 或域名
+          username: ${{ secrets.DEPLOY_USER }}    # 登录用户，如 root
+          key: ${{ secrets.DEPLOY_KEY }}          # SSH 私钥（对应服务器 authorized_keys 的公钥）
+          port: ${{ secrets.DEPLOY_PORT }}         # 可选，留空默认 22
+          script_stop: true                         # 任一命令失败即中断
+          script: |
+            set -e
+            cd ~/DeepSeekChat
+            git pull --ff-only
+            docker compose up -d --build
+            echo "---- 容器状态 ----"
+            docker compose ps
